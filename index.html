@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trivia Quiz Builder</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#0f172a; color:#e2e8f0; display:flex; justify-content:center; padding:30px 15px; }
+  .box { background:#1e293b; padding:25px; border-radius:12px; width:100%; max-width:520px; }
+  h1 { margin-top:0; font-size:24px; }
+  select, button { width:100%; padding:12px; margin-top:10px; border-radius:8px; border:none; font-size:16px; }
+  button { background:#3b82f6; color:white; cursor:pointer; }
+  button:hover { background:#2563eb; }
+  .opt { background:#334155; text-align:left; }
+  .correct { background:#16a34a !important; }
+  .wrong { background:#dc2626 !important; }
+  .info { color:#94a3b8; font-size:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🎯 Trivia Quiz Builder</h1>
+
+  <!-- Start screen -->
+  <div id="start">
+    <p>Topic chuno aur 5-question quiz khelo:</p>
+    <select id="category">
+      <option value="17">Science &amp; Nature</option>
+      <option value="21">Sports</option>
+      <option value="11">Film</option>
+      <option value="12">Music</option>
+      <option value="15">Video Games</option>
+      <option value="31">Anime &amp; Manga</option>
+    </select>
+    <button onclick="startQuiz()">Start Quiz</button>
+  </div>
+
+  <!-- Quiz screen -->
+  <div id="quiz" class="hidden">
+    <p class="info" id="progress"></p>
+    <h3 id="question"></h3>
+    <div id="options"></div>
+    <button id="nextBtn" class="hidden" onclick="nextQuestion()">Next</button>
+  </div>
+
+  <!-- Result screen -->
+  <div id="result" class="hidden">
+    <h2 id="scoreText"></h2>
+    <button onclick="location.reload()">Play Again</button>
+  </div>
+</div>
+
+<script>
+let questions = [], current = 0, score = 0, answered = false;
+
+// API ke answers me &quot; jaise codes aate hain, unhe normal text banata hai
+function decode(text) {
+  const t = document.createElement("textarea");
+  t.innerHTML = text;
+  return t.value;
+}
+
+async function startQuiz() {
+  const cat = document.getElementById("category").value;
+  const url = `https://opentdb.com/api.php?amount=5&category=${cat}&type=multiple`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.results || data.results.length < 5) {
+      alert("Questions nahi mile, thodi der baad try karo.");
+      return;
+    }
+    questions = data.results.map(q => {
+      const options = [...q.incorrect_answers, q.correct_answer].map(decode);
+      options.sort(() => Math.random() - 0.5);
+      return { text: decode(q.question), options, correct: decode(q.correct_answer) };
+    });
+    document.getElementById("start").classList.add("hidden");
+    document.getElementById("quiz").classList.remove("hidden");
+    showQuestion();
+  } catch (e) {
+    alert("Internet check karo, API load nahi hui.");
+  }
+}
+
+function showQuestion() {
+  answered = false;
+  const q = questions[current];
+  document.getElementById("progress").textContent = `Question ${current + 1} / 5   |   Score: ${score}`;
+  document.getElementById("question").textContent = q.text;
+  document.getElementById("nextBtn").classList.add("hidden");
+  const box = document.getElementById("options");
+  box.innerHTML = "";
+  q.options.forEach(opt => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = opt;
+    b.onclick = () => checkAnswer(b, opt);
+    box.appendChild(b);
+  });
+}
+
+function checkAnswer(btn, chosen) {
+  if (answered) return;
+  answered = true;
+  const correct = questions[current].correct;
+  if (chosen === correct) { score++; btn.classList.add("correct"); }
+  else btn.classList.add("wrong");
+  // sahi answer hamesha green dikhao
+  document.querySelectorAll(".opt").forEach(b => {
+    if (b.textContent === correct) b.classList.add("correct");
+  });
+  document.getElementById("nextBtn").classList.remove("hidden");
+}
+
+function nextQuestion() {
+  current++;
+  if (current < 5) showQuestion();
+  else showResult();
+}
+
+function showResult() {
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  document.getElementById("scoreText").textContent = `You scored ${score} / 5 🎉`;
+}
+</script>
+</body>
+</html>
